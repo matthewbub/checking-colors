@@ -1,0 +1,3 @@
+- HSL (#1) → Best for intuitive "light/dark" adjustments.
+- HSV (#2) → Similar, but based on brightness (used in design tools).
+- RGB scaling (#4) → Fastest, but least perceptually accurate.
