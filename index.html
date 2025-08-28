@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Color Light/Dark Tester</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 20px;
+      }
+      .color-group {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .color-box {
+        width: 100px;
+        height: 100px;
+        border: 1px solid #ccc;
+      }
+      .color-label {
+        font-weight: bold;
+        width: 100px;
+      }
+      .color-value {
+        font-family: monospace;
+      }
+      .controls {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 20px;
+        padding: 15px;
+        border: 1px solid #eee;
+        border-radius: 5px;
+        background-color: #f9f9f9;
+      }
+      .controls label {
+        font-weight: bold;
+      }
+      .controls textarea,
+      .controls input[type="number"] {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      .color-method-group {
+        margin-bottom: 30px;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background-color: #fff;
+      }
+      .method-section {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px dashed #eee;
+      }
+      .method-section:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+      }
+      .method-section h3 {
+        color: #2c3e50;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Color Variations Preview</h1>
+
+    <div class="controls">
+      <label for="primary-colors-input"
+        >Primary Colors (comma-separated hex):</label
+      >
+      <textarea id="primary-colors-input" rows="3">
+#3498DB,#27AE60,#E74C3C</textarea
+      >
+      <label for="factor-input">Lighten/Darken Factor (0.00 - 1.00):</label>
+      <input
+        type="number"
+        id="factor-input"
+        value="0.20"
+        min="0"
+        max="1"
+        step="0.01"
+      />
+    </div>
+
+    <div id="color-previews"></div>
+
+    <script>
+      // direct-rgb.js
+      function hexToRGB(hex) {
+        return [
+          parseInt(hex.slice(1, 3), 16),
+          parseInt(hex.slice(3, 5), 16),
+          parseInt(hex.slice(5, 7), 16),
+        ];
+      }
+
+      function rgbToHex(r, g, b) {
+        return (
+          "#" +
+          [r, g, b]
+            .map((x) => x.toString(16).padStart(2, "0"))
+            .join("")
+            .toUpperCase()
+        );
+      }
+
+      function lightenRGB(hex, factor) {
+        let [r, g, b] = hexToRGB(hex);
+        r = Math.round(r + (255 - r) * factor);
+        g = Math.round(g + (255 - g) * factor);
+        b = Math.round(b + (255 - b) * factor);
+        return rgbToHex(r, g, b);
+      }
+
+      function darkenRGB(hex, factor) {
+        let [r, g, b] = hexToRGB(hex);
+        r = Math.round(r * (1 - factor));
+        g = Math.round(g * (1 - factor));
+        b = Math.round(b * (1 - factor));
+        return rgbToHex(r, g, b);
+      }
+
+      // hsl.js
+      function hexToHSL(hex) {
+        let r = parseInt(hex.slice(1, 3), 16) / 255;
+        let g = parseInt(hex.slice(3, 5), 16) / 255;
+        let b = parseInt(hex.slice(5, 7), 16) / 255;
+
+        let max = Math.max(r, g, b),
+          min = Math.min(r, g, b);
+        let h, s, l;
+        l = (max + min) / 2;
+
+        if (max === min) {
+          h = s = 0; // gray
+        } else {
+          let d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          switch (max) {
+            case r:
+              h = (g - b) / d + (g < b ? 6 : 0);
+              break;
+            case g:
+              h = (b - r) / d + 2;
+              break;
+            case b:
+              h = (r - g) / d + 4;
+              break;
+          }
+          h /= 6;
+        }
+
+        return [h * 360, s * 100, l * 100];
+      }
+
+      function hslToHex(h, s, l) {
+        s /= 100;
+        l /= 100;
+
+        let c = (1 - Math.abs(2 * l - 1)) * s;
+        let x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        let m = l - c / 2;
+        let r = 0,
+          g = 0,
+          b = 0;
+
+        if (0 <= h && h < 60) {
+          r = c;
+          g = x;
+        } else if (60 <= h && h < 120) {
+          r = x;
+          g = c;
+        } else if (120 <= h && h < 180) {
+          g = c;
+          b = x;
+        } else if (180 <= h && h < 240) {
+          g = x;
+          b = c;
+        } else if (240 <= h && h < 300) {
+          r = x;
+          b = c;
+        } else if (300 <= h && h < 360) {
+          r = c;
+          b = x;
+        }
+
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+
+        return (
+          "#" +
+          [r, g, b]
+            .map((x) => x.toString(16).padStart(2, "0"))
+            .join("")
+            .toUpperCase()
+        );
+      }
+
+      function lightenHSL(hex, percent) {
+        let [h, s, l] = hexToHSL(hex);
+        l = Math.min(100, l + percent);
+        return hslToHex(h, s, l);
+      }
+
+      function darkenHSL(hex, percent) {
+        let [h, s, l] = hexToHSL(hex);
+        l = Math.max(0, l - percent);
+        return hslToHex(h, s, l);
+      }
+
+      // hsv.js
+      function hexToHSV(hex) {
+        let r = parseInt(hex.slice(1, 3), 16) / 255;
+        let g = parseInt(hex.slice(3, 5), 16) / 255;
+        let b = parseInt(hex.slice(5, 7), 16) / 255;
+
+        let max = Math.max(r, g, b),
+          min = Math.min(r, g, b);
+        let h,
+          s,
+          v = max;
+
+        let d = max - min;
+        s = max === 0 ? 0 : d / max;
+
+        if (max === min) {
+          h = 0; // gray
+        } else {
+          switch (max) {
+            case r:
+              h = (g - b) / d + (g < b ? 6 : 0);
+              break;
+            case g:
+              h = (b - r) / d + 2;
+              break;
+            case b:
+              h = (r - g) / d + 4;
+              break;
+          }
+          h /= 6;
+        }
+
+        return [h * 360, s * 100, v * 100];
+      }
+
+      function hsvToHex(h, s, v) {
+        s /= 100;
+        v /= 100;
+
+        let c = v * s;
+        let x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        let m = v - c;
+        let r = 0,
+          g = 0,
+          b = 0;
+
+        if (0 <= h && h < 60) {
+          r = c;
+          g = x;
+        } else if (60 <= h && h < 120) {
+          r = x;
+          g = c;
+        } else if (120 <= h && h < 180) {
+          g = c;
+          b = x;
+        } else if (180 <= h && h < 240) {
+          g = x;
+          b = c;
+        } else if (240 <= h && h < 300) {
+          r = x;
+          b = c;
+        } else if (300 <= h && h < 360) {
+          r = c;
+          b = x;
+        }
+
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+
+        return (
+          "#" +
+          [r, g, b]
+            .map((x) => x.toString(16).padStart(2, "0"))
+            .join("")
+            .toUpperCase()
+        );
+      }
+
+      function lightenHSV(hex, percent) {
+        let [h, s, v] = hexToHSV(hex);
+        v = Math.min(100, v + percent);
+        return hsvToHex(h, s, v);
+      }
+
+      function darkenHSV(hex, percent) {
+        let [h, s, v] = hexToHSV(hex);
+        v = Math.max(0, v - percent);
+        return hsvToHex(h, s, v);
+      }
+
+      // Color generation and display logic
+      document.addEventListener("DOMContentLoaded", () => {
+        const primaryColorsInput = document.getElementById(
+          "primary-colors-input"
+        );
+        const factorInput = document.getElementById("factor-input");
+        const colorPreviewsContainer =
+          document.getElementById("color-previews");
+
+        function updateColors() {
+          const primaryHexColors = primaryColorsInput.value
+            .split(",")
+            .map((c) => c.trim().toUpperCase())
+            .filter((c) => c.match(/^#([0-9A-F]{3}){1,2}$/));
+          const factor = parseFloat(factorInput.value);
+
+          colorPreviewsContainer.innerHTML = ""; // Clear previous previews
+
+          primaryHexColors.forEach((primaryColor) => {
+            const colorGroupContainer = document.createElement("div");
+            colorGroupContainer.classList.add("color-method-group");
+            colorGroupContainer.innerHTML = `
+                        <h2>Primary Color: ${primaryColor}</h2>
+                        <div class="method-section">
+                            <h3>RGB Method</h3>
+                            <div class="color-group">
+                                <div class="color-label">Primary:</div>
+                                <div class="color-box" style="background-color: ${primaryColor}"></div>
+                                <div class="color-value">${primaryColor}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Lighten (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${lightenRGB(
+                                  primaryColor,
+                                  factor
+                                )}"></div>
+                                <div class="color-value">${lightenRGB(
+                                  primaryColor,
+                                  factor
+                                )}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Darken (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${darkenRGB(
+                                  primaryColor,
+                                  factor
+                                )}"></div>
+                                <div class="color-value">${darkenRGB(
+                                  primaryColor,
+                                  factor
+                                )}</div>
+                            </div>
+                        </div>
+
+                        <div class="method-section">
+                            <h3>HSL Method</h3>
+                            <div class="color-group">
+                                <div class="color-label">Primary:</div>
+                                <div class="color-box" style="background-color: ${primaryColor}"></div>
+                                <div class="color-value">${primaryColor}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Lighten (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${lightenHSL(
+                                  primaryColor,
+                                  factor * 100
+                                )}"></div>
+                                <div class="color-value">${lightenHSL(
+                                  primaryColor,
+                                  factor * 100
+                                )}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Darken (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${darkenHSL(
+                                  primaryColor,
+                                  factor * 100
+                                )}"></div>
+                                <div class="color-value">${darkenHSL(
+                                  primaryColor,
+                                  factor * 100
+                                )}</div>
+                            </div>
+                        </div>
+
+                        <div class="method-section">
+                            <h3>HSV Method</h3>
+                            <div class="color-group">
+                                <div class="color-label">Primary:</div>
+                                <div class="color-box" style="background-color: ${primaryColor}"></div>
+                                <div class="color-value">${primaryColor}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Lighten (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${lightenHSV(
+                                  primaryColor,
+                                  factor * 100
+                                )}"></div>
+                                <div class="color-value">${lightenHSV(
+                                  primaryColor,
+                                  factor * 100
+                                )}</div>
+                            </div>
+                            <div class="color-group">
+                                <div class="color-label">Darken (${(
+                                  factor * 100
+                                ).toFixed(0)}%):</div>
+                                <div class="color-box" style="background-color: ${darkenHSV(
+                                  primaryColor,
+                                  factor * 100
+                                )}"></div>
+                                <div class="color-value">${darkenHSV(
+                                  primaryColor,
+                                  factor * 100
+                                )}</div>
+                            </div>
+                        </div>
+                    `;
+            colorPreviewsContainer.appendChild(colorGroupContainer);
+          });
+        }
+
+        primaryColorsInput.addEventListener("input", updateColors);
+        factorInput.addEventListener("input", updateColors);
+
+        // Initial color update
+        updateColors();
+      });
+    </script>
+  </body>
+</html>
